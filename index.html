@@ -2776,7 +2776,7 @@
         </article>
 
         <!-- 02: Vertical Character Animation Short (9:16) -->
-        <article class="ai-card ai-card-vertical" data-category="ai" data-yt="Hw6iu8Fzmew" data-preview="assets/previews/mushak-short.mp4" data-vertical="true" data-title="Mushak and Ganesh Conversation" data-tag="AI Short Reel">
+        <article class="ai-card ai-card-vertical" data-category="ai" data-id="Hw6iu8Fzmew" data-video-src="assets/media/mushak-ganesh.mp4" data-preview="assets/previews/mushak-short.mp4" data-vertical="true" data-title="Mushak and Ganesh Conversation" data-tag="AI Short Reel">
           <div class="ai-card-tag">
             <span class="pulse-dot"></span>
             <span>AI Short • 9:16</span>
@@ -3238,6 +3238,7 @@
 
     // Player State
     let activeModalYtId = null;
+    let activeLocalVideo = null;
     let customYtPlayer = null;
     let isPlaying = false;
     let isMuted = false;
@@ -3378,6 +3379,22 @@
     }
 
     function togglePlayPause() {
+      if (activeLocalVideo) {
+        if (isPlaying) {
+          activeLocalVideo.pause();
+          isPlaying = false;
+          updatePlayStateUI(false);
+          triggerPlayPulse('pause');
+          showControls();
+        } else {
+          activeLocalVideo.play().catch(() => {});
+          isPlaying = true;
+          updatePlayStateUI(true);
+          triggerPlayPulse('play');
+          resetControlsHideTimer();
+        }
+        return;
+      }
       if (isPlaying) {
         sendYtCommand('pauseVideo');
         isPlaying = false;
@@ -3401,14 +3418,20 @@
         newTime = Math.max(0, newTime);
       }
       currentPlaybackTime = newTime;
-      sendYtCommand('seekTo', [newTime, true]);
+      if (activeLocalVideo) {
+        activeLocalVideo.currentTime = newTime;
+      } else {
+        sendYtCommand('seekTo', [newTime, true]);
+      }
       updateScrubberUI(newTime, videoDuration);
       resetControlsHideTimer();
     }
 
     function toggleMute() {
       isMuted = !isMuted;
-      if (isMuted) {
+      if (activeLocalVideo) {
+        activeLocalVideo.muted = isMuted;
+      } else if (isMuted) {
         sendYtCommand('mute');
       } else {
         sendYtCommand('unMute');
@@ -3658,9 +3681,10 @@
       }
     }
 
-    function openModal(ytId, isVertical, title, tag) {
-      if (!ytId) return;
-      activeModalYtId = ytId;
+    function openModal(ytId, isVertical, title, tag, videoSrc) {
+      if (!ytId && !videoSrc) return;
+      activeModalYtId = ytId || videoSrc;
+      activeLocalVideo = null;
       isPlaying = true;
       isMuted = false;
       videoDuration = 0;
@@ -3709,39 +3733,96 @@
       if (scrubberProgress) scrubberProgress.style.width = '0%';
       if (scrubberHandle) scrubberHandle.style.left = '0%';
 
-      // Mount 1080p YouTube player with controls=0 (Eliminates YouTube bottom bar, Copy Link, and YouTube logo)
-      ytPlayerMount.innerHTML = `
-        <iframe
-          id="activeModalIframe"
-          src="https://www.youtube-nocookie.com/embed/${ytId}?autoplay=1&controls=0&rel=0&modestbranding=1&playsinline=1&enablejsapi=1&iv_load_policy=3&fs=0&disablekb=1&cc_lang_pref=en&origin=${encodeURIComponent(window.location.origin || 'http://localhost:3000')}"
-          title="Video Player"
-          frameborder="0"
-          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-          allowfullscreen>
-        </iframe>
-      `;
+      // Mount native HTML5 video if direct videoSrc is provided; otherwise mount YouTube player
+      if (videoSrc) {
+        if (qualityDropdownWrap) qualityDropdownWrap.style.display = 'none';
+        ytPlayerMount.innerHTML = `
+          <video
+            id="activeLocalVideo"
+            src="${videoSrc}"
+            autoplay
+            playsinline
+            preload="auto"
+            style="width:100%;height:100%;object-fit:contain;background:#000;display:block;">
+          </video>
+        `;
+        activeLocalVideo = document.getElementById('activeLocalVideo');
+        if (activeLocalVideo) {
+          activeLocalVideo.muted = false;
+          activeLocalVideo.addEventListener('loadedmetadata', () => {
+            videoDuration = activeLocalVideo.duration || 0;
+            updateScrubberUI(0, videoDuration);
+          });
+          activeLocalVideo.addEventListener('timeupdate', () => {
+            if (!isDraggingScrubber && activeLocalVideo) {
+              currentPlaybackTime = activeLocalVideo.currentTime || 0;
+              videoDuration = activeLocalVideo.duration || videoDuration;
+              updateScrubberUI(currentPlaybackTime, videoDuration);
+            }
+          });
+          activeLocalVideo.addEventListener('progress', () => {
+            if (activeLocalVideo && activeLocalVideo.buffered.length > 0 && videoDuration > 0 && scrubberBuffer) {
+              const end = activeLocalVideo.buffered.end(activeLocalVideo.buffered.length - 1);
+              scrubberBuffer.style.width = Math.min(100, (end / videoDuration) * 100) + '%';
+            }
+          });
+          activeLocalVideo.addEventListener('play', () => {
+            isPlaying = true;
+            updatePlayStateUI(true);
+            resetControlsHideTimer();
+          });
+          activeLocalVideo.addEventListener('pause', () => {
+            isPlaying = false;
+            updatePlayStateUI(false);
+            showControls();
+          });
+          activeLocalVideo.addEventListener('ended', () => {
+            isPlaying = false;
+            updatePlayStateUI(false);
+            showControls();
+          });
+          activeLocalVideo.play().catch(() => {
+            isPlaying = false;
+            updatePlayStateUI(false);
+            showControls();
+          });
+        }
+      } else {
+        if (qualityDropdownWrap) qualityDropdownWrap.style.display = '';
+        // Mount 1080p YouTube player with controls=0 (Eliminates YouTube bottom bar, Copy Link, and YouTube logo)
+        ytPlayerMount.innerHTML = `
+          <iframe
+            id="activeModalIframe"
+            src="https://www.youtube-nocookie.com/embed/${ytId}?autoplay=1&controls=0&rel=0&modestbranding=1&playsinline=1&enablejsapi=1&iv_load_policy=3&fs=0&disablekb=1&cc_lang_pref=en&origin=${encodeURIComponent(window.location.origin || 'http://localhost:3000')}"
+            title="Video Player"
+            frameborder="0"
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+            allowfullscreen>
+          </iframe>
+        `;
 
-      // Connect YouTube IFrame API
-      const iframe = document.getElementById('activeModalIframe');
-      if (iframe) {
-        iframe.onload = () => {
-          try {
-            iframe.contentWindow.postMessage(JSON.stringify({ event: 'listening' }), '*');
-          } catch(e) {}
-          if (window.YT && window.YT.Player) {
+        // Connect YouTube IFrame API
+        const iframe = document.getElementById('activeModalIframe');
+        if (iframe) {
+          iframe.onload = () => {
             try {
-              customYtPlayer = new YT.Player('activeModalIframe', {
-                events: {
-                  'onReady': onPlayerReady,
-                  'onStateChange': onPlayerStateChange
-                }
-              });
+              iframe.contentWindow.postMessage(JSON.stringify({ event: 'listening' }), '*');
             } catch(e) {}
-          }
-        };
-      }
+            if (window.YT && window.YT.Player) {
+              try {
+                customYtPlayer = new YT.Player('activeModalIframe', {
+                  events: {
+                    'onReady': onPlayerReady,
+                    'onStateChange': onPlayerStateChange
+                  }
+                });
+              } catch(e) {}
+            }
+          };
+        }
 
-      startProgressPoll();
+        startProgressPoll();
+      }
       resetControlsHideTimer();
 
       // Setup Likes for this video
@@ -3768,11 +3849,19 @@
       if (videoToast) videoToast.classList.remove('show');
       captionsEnabled = false;
       updateCaptionsUI(false);
+      if (activeLocalVideo) {
+        try {
+          activeLocalVideo.pause();
+          activeLocalVideo.removeAttribute('src');
+          activeLocalVideo.load();
+        } catch(e) {}
+        activeLocalVideo = null;
+      }
       if (customYtPlayer && typeof customYtPlayer.destroy === 'function') {
         try { customYtPlayer.destroy(); } catch(e) {}
       }
       customYtPlayer = null;
-      ytPlayerMount.innerHTML = ''; // Instantly halts YouTube stream and audio
+      ytPlayerMount.innerHTML = ''; // Instantly halts YouTube/video stream and audio
       document.body.style.overflow = '';
       activeModalYtId = null;
       isPlaying = false;
@@ -3889,7 +3978,11 @@
           isDraggingScrubber = false;
           customScrubberWrap.classList.remove('dragging');
           const { pct, time } = getSeekTimeFromEvent(e);
-          sendYtCommand('seekTo', [time, true]);
+          if (activeLocalVideo) {
+            activeLocalVideo.currentTime = time;
+          } else {
+            sendYtCommand('seekTo', [time, true]);
+          }
         }
       });
 
@@ -3914,7 +4007,11 @@
         if (isDraggingScrubber) {
           isDraggingScrubber = false;
           customScrubberWrap.classList.remove('dragging');
-          sendYtCommand('seekTo', [currentPlaybackTime, true]);
+          if (activeLocalVideo) {
+            activeLocalVideo.currentTime = currentPlaybackTime;
+          } else {
+            sendYtCommand('seekTo', [currentPlaybackTime, true]);
+          }
         }
       });
 
@@ -4024,18 +4121,19 @@
     });
 
     // Bind Card Click -> Open Modal (ZERO redirect to YouTube)
-    const allVideoCards = document.querySelectorAll('[data-yt]');
+    const allVideoCards = document.querySelectorAll('[data-yt], [data-video-src]');
     allVideoCards.forEach(card => {
       card.addEventListener('click', (e) => {
         // Prevent click if clicking an external link inside
         if (e.target.closest('a:not(.reel):not(.work-card)')) return;
 
-        const ytId = card.dataset.yt;
+        const ytId = card.dataset.yt || card.dataset.id;
+        const videoSrc = card.dataset.videoSrc || null;
         const isVertical = card.dataset.vertical === 'true';
         const title = card.dataset.title;
         const tag = card.dataset.tag;
 
-        openModal(ytId, isVertical, title, tag);
+        openModal(ytId, isVertical, title, tag, videoSrc);
       });
     });
 
