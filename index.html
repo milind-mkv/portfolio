@@ -687,6 +687,12 @@
       grid-template-columns: repeat(4, 1fr);
       gap: 18px;
     }
+    .explainer-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 300px));
+      gap: 20px;
+      justify-content: start;
+    }
     .reel {
       position: relative;
       overflow: hidden;
@@ -2331,6 +2337,10 @@
         grid-template-columns: repeat(2, 1fr);
         gap: 10px;
       }
+      .explainer-grid {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 10px;
+      }
       .reel { border-radius: 12px; }
 
       .long-wrap {
@@ -2704,6 +2714,33 @@
         <article class="reel reveal" data-yt="w6oqZXeFnzs" data-preview="assets/previews/reel-4.mp4" data-vertical="true" data-title="Boring? Not Anymore" data-tag="Short-Form Reel">
           <img src="assets/thumbnails/reel-4.png" alt="Boring? Not anymore thumbnail" loading="lazy">
           <video class="preview-video" muted loop playsinline preload="none"></video>
+        </article>
+
+      </div>
+    </div>
+  </section>
+
+  <!-- Explainer & Promotional Videos Section -->
+  <section id="explainer">
+    <div class="container">
+      <div class="section-head reveal">
+        <div>
+          <div class="label">Explainer & Promo</div>
+          <h2 class="section-title">Explainer & Promotional Videos</h2>
+        </div>
+        <p class="section-copy">
+          Clear visual storytelling and high-energy promotional edits built for brands, products, and events.
+        </p>
+      </div>
+
+      <div class="explainer-grid">
+
+        <article class="reel reveal" data-yt="vD-bjLXVyOA" data-vertical="true" data-title="Invoicemart — Journey of an Invoice" data-tag="Explainer Video">
+          <img src="assets/thumbnails/invoicemart-explainer.jpg" alt="Invoicemart - Journey of an Invoice thumbnail" loading="lazy">
+        </article>
+
+        <article class="reel reveal" data-yt="cNqzLR5bvrs" data-vertical="true" data-title="Ekspans — Digital Expo" data-tag="Promotional Video">
+          <img src="assets/thumbnails/ekspans-digital-expo.jpg" alt="Ekspans - Digital Expo thumbnail" loading="lazy">
         </article>
 
       </div>
@@ -3225,7 +3262,9 @@
       '-FpGpPvcNLA': 71,
       'JPfmrpeosgI': 136,
       'ywopAiq9j9w': 128,
-      'Hw6iu8Fzmew': 154
+      'Hw6iu8Fzmew': 154,
+      'vD-bjLXVyOA': 94,
+      'cNqzLR5bvrs': 108
     };
 
     const INITIAL_COMMENTS = {
